@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Salinity Correction Calculator (SG → Freshwater Swap)</title>
+  <meta name="description" content="Calculate how much freshwater to swap into your saltwater aquarium to reduce specific gravity (SG) safely. Includes a step-down plan, dark/light theme, gallons/liters support, and an SG⇄ppt converter with calibration tips." />
+  <style>
+    :root{
+      --bg: #f8fafc;
+      --panel: #ffffff;
+      --muted: #475569;
+      --text: #0f172a;
+      --accent: #0891b2;
+      --ok: #16a34a;
+      --warn: #b45309;
+      --danger: #dc2626;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --softshadow: rgba(2, 6, 23, .06);
+    }
+    [data-theme="dark"]{
+      --bg: #0f172a;
+      --panel: #111827;
+      --muted: #94a3b8;
+      --text: #e5e7eb;
+      --accent: #22d3ee;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --card: #0b1220;
+      --border: #1f2937;
+      --softshadow: rgba(0,0,0,.25);
+    }
+    html, body { height: 100%; }
+    body{ margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; background: var(--bg); color: var(--text); }
+    .bg-art{ position: fixed; inset: 0; pointer-events:none; z-index:0; background: radial-gradient(1000px 700px at 15% -10%, rgba(34,211,238,.12), transparent 60%), radial-gradient(1000px 700px at 100% 20%, rgba(34,211,238,.08), transparent 60%); }
+    .container{ position:relative; z-index:1; max-width: 980px; margin: 0 auto; padding: 28px 16px 64px; }
+    header{ display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom: 18px; }
+    .left{ display:flex; align-items:center; gap:12px; }
+    .badge{ font-size:12px; color: var(--panel); background: var(--accent); padding:2px 8px; border-radius: 999px; font-weight: 700; letter-spacing:.02em; }
+    h1{ font-size: clamp(22px, 3vw, 34px); margin: 4px 0 8px; line-height:1.2; }
+    p.lead{ color: var(--muted); margin: 0 0 20px; }
+    .controls{ display:flex; gap:8px; align-items:center; }
+    .toggle{ border:1px solid var(--border); background: var(--panel); color: var(--text); padding:10px 12px; border-radius:12px; cursor:pointer; box-shadow:0 6px 20px var(--softshadow); }
+    .card{ background: var(--panel); border:1px solid var(--border); border-radius:16px; padding:18px; box-shadow: 0 10px 30px var(--softshadow); }
+    .card h2{ margin:0 0 10px; font-size: clamp(18px, 2.4vw, 22px); }
+    label{ display:block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+    input[type="number"], select{ width:100%; background:transparent; color: var(--text); border:1px solid var(--border); padding:12px 12px; border-radius:12px; outline:none; font-size:16px; transition: border .2s, box-shadow .2s; }
+    input[type="number"]:focus, select:focus{ border-color: var(--accent); box-shadow: 0 0 0 3px rgba(34,211,238,.15); }
+    .row{ display:grid; gap:12px; grid-template-columns: 1fr; }
+    @media(min-width:640px){ .row{ grid-template-columns: repeat(4, 1fr); } }
+    .actions{ display:flex; gap:12px; flex-wrap:wrap; margin-top: 14px; }
+    button{ appearance:none; border:none; cursor:pointer; font-weight:700; letter-spacing:.02em; border-radius:12px; padding:12px 16px; }
+    .btn-primary{ background: var(--accent); color:#0b0b0b; }
+    .btn-ghost{ background: transparent; color: var(--text); border:1px solid var(--border); }
+    .output{ display:grid; gap:12px; grid-template-columns: 1fr; margin-top: 10px; }
+    @media(min-width:560px){ .output{ grid-template-columns: repeat(2, 1fr);} }
+    .stat{ background: var(--card); border:1px dashed var(--border); border-radius:14px; padding:14px; }
+    .stat .label{ color: var(--muted); font-size:12px; text-transform: uppercase; letter-spacing:.08em; }
+    .stat .value{ font-size: clamp(22px, 4vw, 32px); margin-top: 4px; font-weight:800; }
+    .note{ font-size: 13px; color: var(--muted); margin-top: 10px; }
+    .warning{ color: var(--warn); font-weight:600; }
+    .ok{ color: var(--ok); font-weight:700; }
+    details{ margin-top: 8px; border-top:1px solid var(--border); padding-top: 10px; }
+    details summary{ cursor:pointer; color: var(--muted); }
+    footer{ margin-top: 24px; color: var(--muted); font-size: 12px; display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+    .pill{ padding:4px 8px; border-radius:999px; border:1px solid var(--border); }
+    .right{ display:flex; gap:8px; align-items:center; }
+    a{ color: var(--accent); text-decoration: none; }
+    a:hover{ text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="bg-art"></div>
+  <div class="container">
+    <header>
+      <div class="left">
+        <span class="badge">Reef Utility</span>
+        <h1>Salinity Correction Calculator</h1>
+      </div>
+      <div class="controls">
+        <button class="toggle" id="themeBtn" title="Toggle dark/light">🌙/☀️ Theme</button>
+      </div>
+    </header>
+    <p class="lead">Compute how much <strong>fresh RO/DI water</strong> to swap in to lower your tank's specific gravity (SG). The tool proposes a safe <strong>step‑down plan</strong> (≤0.002 SG per day). Supports <strong>gallons</strong> and <strong>liters</strong>.</p>
+
+    <section class="card" id="calcCard">
+      <h2>Calculator</h2>
+      <div class="row">
+        <div>
+          <label for="sgNow">Current Specific Gravity (SG)</label>
+          <input id="sgNow" type="number" step="0.001" inputmode="decimal" placeholder="e.g., 1.029" />
+        </div>
+        <div>
+          <label for="sgTarget">Target Specific Gravity (SG)</label>
+          <input id="sgTarget" type="number" step="0.001" inputmode="decimal" placeholder="e.g., 1.025" />
+        </div>
+        <div>
+          <label for="volume">Actual Water Volume</label>
+          <input id="volume" type="number" step="0.1" inputmode="decimal" placeholder="e.g., 36" />
+        </div>
+        <div>
+          <label for="units">Units</label>
+          <select id="units">
+            <option value="gal">Gallons</option>
+            <option value="L">Liters</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn-primary" id="calcBtn">Calculate</button>
+        <button class="btn-ghost" id="resetBtn">Reset</button>
+        <button class="btn-ghost" id="printBtn">Print</button>
+      </div>
+
+      <div id="messages" class="note" style="margin-top:8px;"></div>
+
+      <div class="output">
+        <div class="stat">
+          <div class="label">Freshwater to swap</div>
+          <div class="value" id="fwOut">—</div>
+        </div>
+        <div class="stat">
+          <div class="label">Percent of system volume</div>
+          <div class="value" id="pctOut">—</div>
+        </div>
+      </div>
+
+      <div class="steps">
+        <h3 style="margin:14px 0 6px;">Suggested step‑down plan</h3>
+        <ol id="stepList"></ol>
+      </div>
+
+      <details>
+        <summary>Show math</summary>
+        <p class="note">We assume salinity ∝ (SG − 1). Freshwater swap fraction <code>f</code> is: <code>f = (SG_now − SG_target) / (SG_now − 1.000)</code>. Freshwater volume = <code>f × system_volume</code> (remove this amount of saltwater, then add same volume RO/DI).</p>
+      </details>
+    </section>
+
+    <section class="card" id="convCard">
+      <h2>Salinity Converter & Calibration</h2>
+      <div class="row">
+        <div>
+          <label for="convSG">Specific Gravity (SG)</label>
+          <input id="convSG" type="number" step="0.001" inputmode="decimal" placeholder="e.g., 1.026" />
+        </div>
+        <div>
+          <label for="convPPT">Salinity (ppt)</label>
+          <input id="convPPT" type="number" step="0.1" inputmode="decimal" placeholder="e.g., 35.0" />
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <div class="actions">
+            <button class="btn-ghost" id="toPPTBtn">SG → ppt</button>
+            <button class="btn-ghost" id="toSGBtn">ppt → SG</button>
+          </div>
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <div class="actions">
+            <button class="btn-primary" id="stdBtn">Set 35 ppt / 1.0264</button>
+            <button class="btn-ghost" id="useTargetBtn">Use as Target</button>
+          </div>
+        </div>
+      </div>
+      <p class="note">Converter uses a simple linear approximation around <strong>25 °C / 77 °F</strong>: <code>ppt ≈ (SG − 1.000) × 1325</code>. For precision, calibrate with a <strong>35 ppt standard solution</strong> (target readout ≈ <strong>1.0264 SG</strong>).</p>
+      <div class="steps">
+        <h3 style="margin:14px 0 6px;">Refractometer calibration quick‑check</h3>
+        <ol>
+          <li>Rinse prism with RODI; dry with lint‑free tissue.</li>
+          <li>Apply a drop of <strong>35 ppt/1.0264</strong> standard solution.</li>
+          <li>Wait ~45–60s at ~25 °C/77 °F.</li>
+          <li>Adjust until it reads <strong>35 ppt</strong> (or <strong>1.0264 SG</strong>).</li>
+          <li>Rinse & dry; measure tank water and record.</li>
+        </ol>
+      </div>
+    </section>
+
+    <footer>
+      <div class="left">
+        <span class="pill">Safety: avoid >0.002 SG drop per 24h for sensitive livestock.</span>
+        <span class="pill">Match temperature &amp; pH; verify with a calibrated refractometer.</span>
+        <span class="pill">Add RO/DI slowly to sump/display with good circulation.</span>
+      </div>
+      <div class="right">
+        <span>IG:</span>
+        <a href="https://www.instagram.com/Bayarea_reef_newbie" target="_blank" rel="noopener">@Bayarea_reef_newbie</a>
+      </div>
+    </footer>
+  </div>
+
+<script>
+(function(){
+  const root = document.documentElement;
+  const themeBtn = document.getElementById('themeBtn');
+  const sgNowEl = document.getElementById('sgNow');
+  const sgTargetEl = document.getElementById('sgTarget');
+  const volumeEl = document.getElementById('volume');
+  const unitsEl = document.getElementById('units');
+  const fwOut = document.getElementById('fwOut');
+  const pctOut = document.getElementById('pctOut');
+  const stepList = document.getElementById('stepList');
+  const messages = document.getElementById('messages');
+
+  const calcBtn = document.getElementById('calcBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const printBtn = document.getElementById('printBtn');
+
+  const toPPTBtn = document.getElementById('toPPTBtn');
+  const toSGBtn = document.getElementById('toSGBtn');
+  const stdBtn = document.getElementById('stdBtn');
+  const useTargetBtn = document.getElementById('useTargetBtn');
+  const convSG = document.getElementById('convSG');
+  const convPPT = document.getElementById('convPPT');
+
+  const GAL_TO_L = 3.78541;
+  const SG_TO_PPT_K = 1325; // approx near 25°C
+  const STD_PPT = 35.0;
+  const STD_SG = 1.0264;
+
+  const defaults = { sgNow: 1.029, sgTarget: 1.025, volume: 36, units: 'gal' };
+
+  function load(){
+    try{
+      const saved = JSON.parse(localStorage.getItem('sgCalc') || 'null');
+      const theme = localStorage.getItem('sgTheme');
+      if(theme) root.setAttribute('data-theme', theme);
+      const data = saved || defaults;
+      sgNowEl.value = data.sgNow;
+      sgTargetEl.value = data.sgTarget;
+      volumeEl.value = data.volume;
+      unitsEl.value = data.units || 'gal';
+      convPPT.value = STD_PPT.toFixed(1);
+      convSG.value = STD_SG.toFixed(3);
+    }catch(e){ }
+  }
+
+  function save(){
+    const data = { sgNow: parseFloat(sgNowEl.value), sgTarget: parseFloat(sgTargetEl.value), volume: parseFloat(volumeEl.value), units: unitsEl.value };
+    localStorage.setItem('sgCalc', JSON.stringify(data));
+  }
+
+  function setTheme(next){ root.setAttribute('data-theme', next); localStorage.setItem('sgTheme', next); }
+  themeBtn.addEventListener('click', () => { const current = root.getAttribute('data-theme') || 'light'; setTheme(current === 'dark' ? 'light' : 'dark'); });
+
+  function fmtVol(x){ if (!isFinite(x)) return '—'; const u = unitsEl.value; const n = (x >= 10) ? x.toFixed(1) : x.toFixed(2); return `${n} ${u}`; }
+  function fmtPct(x){ return x.toFixed(1) + '%'; }
+  function round3(x){ return Math.round(x * 1000) / 1000; }
+
+  function clearOutputs(){ fwOut.textContent = '—'; pctOut.textContent = '—'; stepList.innerHTML = ''; messages.innerHTML = ''; }
+  function addMsg(text, cls){ const p = document.createElement('p'); p.textContent = text; if (cls) p.classList.add(cls); messages.appendChild(p); }
+
+  function toGallons(value, units){ return units === 'L' ? value / GAL_TO_L : value; }
+  function fromGallons(valueGallons, units){ return units === 'L' ? valueGallons * GAL_TO_L : valueGallons; }
+
+  function calc(){
+    clearOutputs();
+    const sgNow = parseFloat(sgNowEl.value);
+    const sgTarget = parseFloat(sgTargetEl.value);
+    const volInput = parseFloat(volumeEl.value);
+    const units = unitsEl.value;
+
+    if(!isFinite(sgNow) || !isFinite(sgTarget) || !isFinite(volInput)){ addMsg('Please enter valid numbers for all fields.'); return; }
+    if (sgNow <= 1.0 || sgTarget <= 1.0){ addMsg('SG must be greater than 1.000.', 'warning'); return; }
+    if (volInput <= 0){ addMsg('Volume must be greater than zero.', 'warning'); return; }
+    if (sgTarget >= sgNow){ addMsg('Target SG is not lower than current. This tool only calculates freshwater swaps to reduce SG. To raise SG, mix saltwater and do a standard water change.', 'warning'); return; }
+
+    const volGallons = toGallons(volInput, units);
+    const numerator = sgNow - sgTarget;
+    const denom = sgNow - 1.0;
+    const frac = numerator / denom;
+    const fwGallons = volGallons * frac;
+
+    const fwOutUnits = fromGallons(fwGallons, units);
+    fwOut.textContent = fmtVol(fwOutUnits);
+    pctOut.textContent = fmtPct(frac * 100);
+
+    const delta = sgNow - sgTarget;
+    if (delta > 0.0035){ addMsg('Planned drop is greater than 0.003 SG. Consider splitting over multiple days for livestock safety.', 'warning'); }
+    else if (delta <= 0.002){ addMsg('This is a modest change; typically safe in one step for most systems. Verify after 30 minutes of circulation.', 'ok'); }
+    else { addMsg('This drop is near the typical daily comfort limit (~0.002 SG). A 2‑step plan is recommended.', 'warning'); }
+
+    const maxStep = 0.002;
+    let current = sgNow;
+    let stepIdx = 1;
+    const maxSteps = 10;
+    while (current - sgTarget > 1e-6 && stepIdx <= maxSteps){
+      const thisDrop = Math.min(maxStep, current - sgTarget);
+      const fracStep = thisDrop / (current - 1.0);
+      const fwStepGallons = volGallons * fracStep;
+      const fwStepUnits = fromGallons(fwStepGallons, units);
+      const next = round3(current - thisDrop);
+      const li = document.createElement('li');
+      const stepVol = (fwStepUnits >= 10) ? fwStepUnits.toFixed(1) : fwStepUnits.toFixed(2);
+      li.textContent = `Remove ${stepVol} ${units} saltwater → add same RO/DI. New SG ≈ ${next.toFixed(3)}`;
+      stepList.appendChild(li);
+      current = next;
+      stepIdx++;
+    }
+
+    save();
+  }
+
+  function sgToPpt(sg){ return (sg - 1.0) * SG_TO_PPT_K; }
+  function pptToSg(ppt){ return 1.0 + (ppt / SG_TO_PPT_K); }
+  toPPTBtn.addEventListener('click', () => { const sg = parseFloat(convSG.value); if(!isFinite(sg) || sg <= 1.0){ alert('Enter a valid SG (>1.000).'); return; } convPPT.value = sgToPpt(sg).toFixed(1); });
+  toSGBtn.addEventListener('click', () => { const ppt = parseFloat(convPPT.value); if(!isFinite(ppt) || ppt <= 0){ alert('Enter a valid salinity (ppt).'); return; } convSG.value = pptToSg(ppt).toFixed(3); });
+  stdBtn.addEventListener('click', () => { convPPT.value = STD_PPT.toFixed(1); convSG.value = STD_SG.toFixed(3); });
+  useTargetBtn.addEventListener('click', () => { sgTargetEl.value = STD_SG.toFixed(3); save(); });
+
+  calcBtn.addEventListener('click', calc);
+  resetBtn.addEventListener('click', () => { localStorage.removeItem('sgCalc'); sgNowEl.value = ''; sgTargetEl.value = ''; volumeEl.value = ''; unitsEl.value = 'gal'; stepList.innerHTML = ''; messages.innerHTML=''; fwOut.textContent='—'; pctOut.textContent='—'; });
+  printBtn.addEventListener('click', () => window.print());
+
+  load();
+})();
+</script>
+</body>
+</html>
